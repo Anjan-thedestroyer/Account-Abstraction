@@ -58,11 +58,7 @@ contract CompanyAccount is BaseAccount {
     /// @param entrypoint Address of the ERC-4337 EntryPoint contract.
     /// @param shareholders Ordered array of shareholder addresses.
     /// @param shareholdersShare Ordered array of share weights corresponding to each shareholder.
-    constructor(
-        address entrypoint,
-        address[] memory shareholders,
-        uint256[] memory shareholdersShare
-    ) {
+    constructor(address entrypoint, address[] memory shareholders, uint256[] memory shareholdersShare) {
         require(shareholders.length == shareholdersShare.length, "Length mismatch");
 
         _entryPoint = IEntryPoint(entrypoint);
@@ -92,13 +88,16 @@ contract CompanyAccount is BaseAccount {
     /// @param userOp   The packed user operation to validate.
     /// @param userOpHash Keccak256 hash of the user operation (computed by the EntryPoint).
     /// @return validationData `SIG_VALIDATION_SUCCESS` (0) on success, `SIG_VALIDATION_FAILED` (1) on failure.
-    function validateUserOp(
-        PackedUserOperation calldata userOp,
-        bytes32 userOpHash,
-        uint256
-    ) external view override returns (uint256 validationData) {
+    function validateUserOp(PackedUserOperation calldata userOp, bytes32 userOpHash, uint256 missingAccountFunds)
+        external
+        override
+        returns (uint256 validationData)
+    {
         _requireEntryPoint();
+
         validationData = _validateSignature(userOp, userOpHash);
+
+        _payPrefund(missingAccountFunds);
     }
 
     /// @notice Executes a call on behalf of the account.
@@ -107,7 +106,7 @@ contract CompanyAccount is BaseAccount {
     /// @param target The address of the contract or EOA to call.
     /// @param value  The amount of ETH (in wei) to forward with the call.
     /// @param data   ABI-encoded calldata to send to `target`.
-    function execute(address target, uint256 value, bytes calldata data) external  {
+    function execute(address target, uint256 value, bytes calldata data) external {
         _requireEntryPoint();
 
         (bool success, bytes memory result) = target.call{value: value}(data);
@@ -121,7 +120,6 @@ contract CompanyAccount is BaseAccount {
 
     /// @notice Allows the account to receive ETH (e.g. for EntryPoint deposits).
     receive() external payable {}
-
 
     /// @dev Reverts with `NotEntryPoint` if the caller is not the registered EntryPoint.
     function _requireEntryPoint() internal view {
@@ -143,10 +141,12 @@ contract CompanyAccount is BaseAccount {
     /// @param userOp     The packed user operation containing the encoded signature bundle.
     /// @param userOpHash The EntryPoint-computed hash of the user operation.
     /// @return `SIG_VALIDATION_SUCCESS` if threshold is met, `SIG_VALIDATION_FAILED` otherwise.
-    function _validateSignature(
-        PackedUserOperation calldata userOp,
-        bytes32 userOpHash
-    ) internal view override returns (uint256) {
+    function _validateSignature(PackedUserOperation calldata userOp, bytes32 userOpHash)
+        internal
+        view
+        override
+        returns (uint256)
+    {
         bytes32 digest = MessageHashUtils.toEthSignedMessageHash(userOpHash);
 
         bytes[] memory signatures = abi.decode(userOp.signature, (bytes[]));

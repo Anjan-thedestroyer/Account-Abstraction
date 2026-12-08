@@ -25,11 +25,7 @@ contract CompanyPaymaster {
         _;
     }
 
-    constructor(
-        IEntryPoint _entryPoint,
-        address _owner,
-        address _companyAccount
-    ) {
+    constructor(IEntryPoint _entryPoint, address _owner, address _companyAccount) {
         entryPoint = _entryPoint;
         owner = _owner;
         companyAccount = _companyAccount;
@@ -45,28 +41,29 @@ contract CompanyPaymaster {
         PackedUserOperation calldata userOp,
         bytes32, /* userOpHash */
         uint256 /* maxCost */
-    ) external view returns (bytes memory context, uint256 validationResult) {
+    )
+        external
+        view
+        returns (bytes memory context, uint256 validationResult)
+    {
         // 1. Enforce that only the EntryPoint can call this function
         if (msg.sender != address(entryPoint)) revert OnlyEntryPoint();
 
         // 2. Enforce the exclusive whitelist constraint
         if (userOp.sender != companyAccount) revert NotCompanyAccount();
 
-        // 3. Return (0, 0) indicating signature is valid (no signature used here) 
+        // 3. Return (0, 0) indicating signature is valid (no signature used here)
         // and has no time-bound restrictions.
         return ("", 0);
     }
 
     /// @notice ERC-4337 v0.7 post-operation hook.
-    /// @dev This function must exist if the EntryPoint expects it, but since we return an 
-    /// empty context in validation, the EntryPoint will not trigger this. We include it 
+    /// @dev This function must exist if the EntryPoint expects it, but since we return an
+    /// empty context in validation, the EntryPoint will not trigger this. We include it
     /// for full interface completeness if required.
-    function postOp(
-        uint256 mode,
-        bytes calldata context,
-        uint256 actualGasCost,
-        uint256 actualUserOpFeePerGas
-    ) external pure {}
+    function postOp(uint256 mode, bytes calldata context, uint256 actualGasCost, uint256 actualUserOpFeePerGas)
+        external
+        pure {}
 
     /// @notice Deposit ETH directly into the EntryPoint for this paymaster's balance.
     function depositToEntryPoint() external payable {
@@ -82,7 +79,7 @@ contract CompanyPaymaster {
 
     /// @notice Withdraws ETH held directly in this contract instance (if any).
     function withdrawContractBalance(address payable withdrawAddress, uint256 amount) external onlyOwner {
-        (bool success, ) = withdrawAddress.call{value: amount}("");
+        (bool success,) = withdrawAddress.call{value: amount}("");
         if (!success) revert FailedToSendETH();
     }
 
